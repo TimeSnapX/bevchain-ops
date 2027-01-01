@@ -5,6 +5,8 @@ import { formatDistance, getEffectiveCoords, googleMapsNavUrl, haversineKm, have
 import { diffMs, evaluateDeliveryWindow, formatBrisbaneTime, formatDuration } from '../domain/time'
 import { useApp } from '../app/AppContext'
 import { StopDetailModal } from '../components/StopDetailModal'
+import { MudMapModal } from '../mud/MudMapModal'
+import { hasMudMapContent, useMudMaps } from '../mud/mudStore'
 
 export function RunPage() {
   const {
@@ -28,6 +30,8 @@ export function RunPage() {
 
   const [pickerStopId, setPickerStopId] = useState('')
   const [detailStop, setDetailStop] = useState<StopRecord | null>(null)
+  const [mudStop, setMudStop] = useState<StopRecord | null>(null)
+  const mudMaps = useMudMaps()
   const [showKegsOnNonPub, setShowKegsOnNonPub] = useState(false)
 
   // Current active drop = first un-departed stop in run
@@ -183,6 +187,9 @@ export function RunPage() {
             </a>
             <button type="button" className="btn" onClick={() => setDetailStop(activeStop)}>
               Flag / Window
+            </button>
+            <button type="button" className="btn btn--blue" onClick={() => setMudStop(activeStop)}>
+              {hasMudMapContent(mudMaps[activeStop.id]) ? '🗺 Mud Map' : 'Add / Update Mud Map'}
             </button>
           </div>
 
@@ -548,6 +555,7 @@ export function RunPage() {
       </div>
 
       {detailStop && <StopDetailModal stop={detailStop} onClose={() => setDetailStop(null)} />}
+      {mudStop && <MudMapModal stop={mudStop} startInEdit={false} onClose={() => setMudStop(null)} />}
     </div>
   )
 }

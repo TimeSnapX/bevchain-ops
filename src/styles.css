@@ -370,3 +370,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 .divider { height: 1px; background: var(--border); margin: 2px 0; }
+
+.mud-sketch { position: relative; width: 100%; height: 340px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #111; }
+.mud-sketch__map { position: absolute; inset: 0; z-index: 1; }
+.mud-sketch__canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 450; }
+.mud-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mud-photo { display: flex; flex-direction: column; gap: 4px; }
+.mud-photo img { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }

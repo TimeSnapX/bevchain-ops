@@ -7,10 +7,12 @@ import { evaluateDeliveryWindow } from '../domain/time'
 import { useApp } from '../app/AppContext'
 import { StopsMap } from '../components/StopsMap'
 import { StopDetailModal } from '../components/StopDetailModal'
+import { MudMapModal } from '../mud/MudMapModal'
+import { hasMudMapContent, useMudMaps } from '../mud/mudStore'
 
 type ViewMode = 'list' | 'map' | 'flagged'
 type SortKey = 'depot' | 'gps' | 'name' | 'category'
-type FilterCat = 'all' | StopCategory | 'flagged'
+type FilterCat = 'all' | StopCategory | 'flagged' | 'has_mud' | 'needs_mud'
 
 const FILTER_CHIPS: Array<{ key: FilterCat; label: string }> = [
   { key: 'all', label: 'All' },
@@ -22,6 +24,8 @@ const FILTER_CHIPS: Array<{ key: FilterCat; label: string }> = [
   { key: 'vintage_cellars', label: 'Vintage' },
   { key: 'pub_club', label: 'Pub / Club' },
   { key: 'flagged', label: 'Flagged' },
+  { key: 'has_mud', label: 'Has mud map' },
+  { key: 'needs_mud', label: 'Needs mud map' },
 ]
 
 export function StopsPage() {
@@ -42,6 +46,8 @@ export function StopsPage() {
   const [cat, setCat] = useState<FilterCat>('all')
   const [sortBy, setSortBy] = useState<SortKey>('depot')
   const [selectedStop, setSelectedStop] = useState<StopRecord | null>(null)
+  const [mudStop, setMudStop] = useState<{ stop: StopRecord; edit: boolean } | null>(null)
+  const mudMaps = useMudMaps()
 
   const flaggedList = useMemo(() => Object.values(state.flaggedLocations), [state.flaggedLocations])
 
@@ -49,6 +55,8 @@ export function StopsPage() {
     const q = query.trim().toLowerCase()
     const list = allStops.filter((s) => {
       if (cat === 'flagged' && !state.flaggedLocations[s.id]) return false
+      if (cat === 'has_mud' && !hasMudMapContent(mudMaps[s.id])) return false
+      if (cat === 'needs_mud' && hasMudMapContent(mudMaps[s.id])) return false
       if (cat !== 'all' && cat !== 'flagged' && s.category !== cat) return false
       if (!q) return true
       return (
@@ -80,7 +88,7 @@ export function StopsPage() {
       }
       return a.name.localeCompare(b.name)
     })
-  }, [allStops, cat, gpsPos, query, sortBy, state.flaggedLocations])
+  }, [allStops, cat, gpsPos, query, sortBy, state.flaggedLocations, mudMaps])
 
   const activeRunStopId = state.runStops.find((e) => !e.departedAt)?.stopId ?? null
 
@@ -263,6 +271,7 @@ export function StopsPage() {
                       {win.label}
                     </span>
                   )}
+                  {hasMudMapContent(mudMaps[stop.id]) && <span className="pill pill--blue">🗺 Mud map</span>}
                   {flagged ? (
                     <span className="pill pill--green">Flagged dock pin</span>
                   ) : (
@@ -286,6 +295,13 @@ export function StopsPage() {
                   )}
                   <button type="button" className="btn btn--sm" onClick={() => setSelectedStop(stop)}>
                     Flag / Details
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn--sm ${hasMudMapContent(mudMaps[stop.id]) ? 'btn--blue' : ''}`}
+                    onClick={() => setMudStop({ stop, edit: !hasMudMapContent(mudMaps[stop.id]) })}
+                  >
+                    {hasMudMapContent(mudMaps[stop.id]) ? 'Mud Map' : 'Add / Update Mud Map'}
                   </button>
                 </div>
               </div>
@@ -371,6 +387,9 @@ export function StopsPage() {
       )}
 
       {selectedStop && <StopDetailModal stop={selectedStop} onClose={() => setSelectedStop(null)} />}
+      {mudStop && (
+        <MudMapModal stop={mudStop.stop} startInEdit={mudStop.edit} onClose={() => setMudStop(null)} />
+      )}
     </div>
   )
 }

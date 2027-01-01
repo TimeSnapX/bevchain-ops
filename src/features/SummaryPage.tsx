@@ -4,6 +4,7 @@ import { downloadTextFile, exportDayLogCsv, exportFlaggedCsv } from '../domain/c
 import { diffMs, formatDuration } from '../domain/time'
 import { useApp } from '../app/AppContext'
 import { InstallButton } from '../components/InstallButton'
+import { getMudMaps, loadMudMaps, replaceMudMaps } from '../mud/mudStore'
 
 const PRESTART_ITEMS: Array<{ key: keyof PreStartChecks; label: string }> = [
   { key: 'tyresAndWheels', label: 'Tyres, wheel nuts & hubs checked' },
@@ -58,6 +59,10 @@ export function SummaryPage() {
       if (!parsed || typeof parsed !== 'object' || !parsed.shift) {
         pushToast('Invalid backup JSON file.')
         return
+      }
+      const extra = parsed as PersistedState & { mudMaps?: Record<string, unknown> }
+      if (extra.mudMaps && typeof extra.mudMaps === 'object') {
+        await replaceMudMaps(extra.mudMaps as never)
       }
       replaceState(parsed)
     } catch {
@@ -251,13 +256,15 @@ export function SummaryPage() {
           <button
             type="button"
             className="btn btn--blue"
-            onClick={() =>
-              downloadTextFile(
-                `bevchain-ops-backup-${state.shift.date}.json`,
-                JSON.stringify(state, null, 2),
-                'application/json',
+            onClick={() => {
+              void loadMudMaps().then(() =>
+                downloadTextFile(
+                  `bevchain-ops-backup-${state.shift.date}.json`,
+                  JSON.stringify({ ...state, mudMaps: getMudMaps() }, null, 2),
+                  'application/json',
+                ),
               )
-            }
+            }}
           >
             Export JSON Backup
           </button>

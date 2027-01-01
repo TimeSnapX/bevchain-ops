@@ -37,12 +37,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        cacheId: 'bevchain-ops-v1',
+        cacheId: 'bevchain-ops-v2',
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,json}'],
         navigateFallback: 'index.html',
         navigateFallbackAllowlist: [/^\/bevchain-ops\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/server\.arcgisonline\.com\/.*/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'bcops-esri-tiles',
+              expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/([abc]\.)?tile\.openstreetmap\.org\/.*/,
             handler: 'StaleWhileRevalidate',

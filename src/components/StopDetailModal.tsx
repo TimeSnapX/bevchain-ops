@@ -4,6 +4,8 @@ import { CATEGORY_LABELS } from '../domain/types'
 import { formatDistance, getEffectiveCoords, googleMapsNavUrl, haversineMeters } from '../domain/geo'
 import { diffMs, evaluateDeliveryWindow, formatBrisbaneTime, formatDuration } from '../domain/time'
 import { useApp } from '../app/AppContext'
+import { MudMapModal } from '../mud/MudMapModal'
+import { hasMudMapContent, useMudMaps } from '../mud/mudStore'
 
 export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: () => void }) {
   const {
@@ -33,6 +35,8 @@ export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: 
   const [flagLng, setFlagLng] = useState(flagged ? String(flagged.lng) : gpsPos ? gpsPos.lng.toFixed(6) : '')
   const [flagNote, setFlagNote] = useState(flagged?.note ?? '')
   const [capturing, setCapturing] = useState(false)
+  const [showMud, setShowMud] = useState(false)
+  const mudMaps = useMudMaps()
 
   const winStatus = evaluateDeliveryWindow(state.shift.date, winStart, winEnd, strictness, nowMs)
   const stopHistory = [...state.runStops, ...state.completedHistory].filter((e) => e.stopId === stop.id && e.arrivedAt)
@@ -88,6 +92,7 @@ export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: 
   }
 
   return (
+    <>
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="row row--between">
@@ -130,6 +135,9 @@ export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: 
             }}
           >
             + Add to Run
+          </button>
+          <button type="button" className="btn btn--blue" onClick={() => setShowMud(true)}>
+            {hasMudMapContent(mudMaps[stop.id]) ? '🗺 Mud Map' : 'Add / Update Mud Map'}
           </button>
         </div>
 
@@ -309,5 +317,7 @@ export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: 
         )}
       </div>
     </div>
+    {showMud && <MudMapModal stop={stop} startInEdit={!hasMudMapContent(mudMaps[stop.id])} onClose={() => setShowMud(false)} />}
+    </>
   )
 }
