@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/bevchain-ops/sw.js', { scope: '/bevchain-ops/' })})}
