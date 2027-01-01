@@ -120,7 +120,7 @@ export function useMudMaps(): MudMapIndex {
         listeners.delete(cb)
       }
     },
-    () => cache ?? {},
+    () => cache ?? EMPTY,
   )
 }
 
