@@ -6,11 +6,12 @@ import { StopsPage } from './features/StopsPage'
 import { FatiguePage } from './features/FatiguePage'
 import { ChepKegsPage } from './features/ChepKegsPage'
 import { SummaryPage } from './features/SummaryPage'
+import { FleetWorkspace } from './fleet/FleetWorkspace'
 
-type TabKey = 'run' | 'stops' | 'fatigue' | 'chep' | 'summary'
+type TabKey = 'fleet' | 'run' | 'stops' | 'fatigue' | 'chep' | 'summary'
 
 function Shell() {
-  const [tab, setTab] = useState<TabKey>('run')
+  const [tab, setTab] = useState<TabKey>('fleet')
   const { state, fatigue, toasts, dismissToast } = useApp()
 
   const chepDockets = state.runStops.filter((e) => e.chepOff !== e.chepOn).length
@@ -50,6 +51,7 @@ function Shell() {
       )}
 
       <main className="main">
+        {tab === 'fleet' && <FleetWorkspace goToTab={setTab} />}
         {tab === 'run' && <RunPage />}
         {tab === 'stops' && <StopsPage />}
         {tab === 'fatigue' && <FatiguePage />}
@@ -59,6 +61,14 @@ function Shell() {
 
       <nav className="bottom-nav" aria-label="Main navigation">
         <div className="bottom-nav__inner">
+          <button
+            type="button"
+            className={`nav-btn ${tab === 'fleet' ? 'nav-btn--active' : ''}`}
+            onClick={() => setTab('fleet')}
+          >
+            <span className="nav-btn__icon">🗂️</span>
+            <span>Fleet</span>
+          </button>
           <button
             type="button"
             className={`nav-btn ${tab === 'run' ? 'nav-btn--active' : ''}`}

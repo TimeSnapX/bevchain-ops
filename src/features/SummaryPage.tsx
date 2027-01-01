@@ -5,6 +5,7 @@ import { diffMs, formatDuration } from '../domain/time'
 import { useApp } from '../app/AppContext'
 import { InstallButton } from '../components/InstallButton'
 import { getMudMaps, loadMudMaps, replaceMudMaps } from '../mud/mudStore'
+import { getFleetRoot, loadFleet, replaceFleetRoot } from '../fleet/store'
 
 const PRESTART_ITEMS: Array<{ key: keyof PreStartChecks; label: string }> = [
   { key: 'tyresAndWheels', label: 'Tyres, wheel nuts & hubs checked' },
@@ -61,6 +62,8 @@ export function SummaryPage() {
         return
       }
       const extra = parsed as PersistedState & { mudMaps?: Record<string, unknown> }
+      const fleetExtra = parsed as PersistedState & { fleet?: unknown }
+      if (fleetExtra.fleet && typeof fleetExtra.fleet === 'object') await replaceFleetRoot(fleetExtra.fleet as never)
       if (extra.mudMaps && typeof extra.mudMaps === 'object') {
         await replaceMudMaps(extra.mudMaps as never)
       }
@@ -257,10 +260,10 @@ export function SummaryPage() {
             type="button"
             className="btn btn--blue"
             onClick={() => {
-              void loadMudMaps().then(() =>
+              void Promise.all([loadMudMaps(), loadFleet()]).then(() =>
                 downloadTextFile(
                   `bevchain-ops-backup-${state.shift.date}.json`,
-                  JSON.stringify({ ...state, mudMaps: getMudMaps() }, null, 2),
+                  JSON.stringify({ ...state, mudMaps: getMudMaps(), fleet: getFleetRoot() }, null, 2),
                   'application/json',
                 ),
               )
