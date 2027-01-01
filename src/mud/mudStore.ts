@@ -44,6 +44,7 @@ export interface MudMapRecord {
 
 const KEY = 'mudmaps-v1'
 type MudMapIndex = Record<string, MudMapRecord>
+const EMPTY: MudMapIndex = {}
 
 let cache: MudMapIndex | null = null
 let loading: Promise<void> | null = null
@@ -69,7 +70,7 @@ export function loadMudMaps(): Promise<void> {
 }
 
 export function getMudMaps(): MudMapIndex {
-  return cache ?? {}
+  return cache ?? EMPTY
 }
 
 export function hasMudMapContent(m: MudMapRecord | undefined | null): boolean {
