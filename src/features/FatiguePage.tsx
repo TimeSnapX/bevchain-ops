@@ -223,7 +223,7 @@ export function FatiguePage() {
           </div>
         )}
         <p className="xs muted">
-          The next break is due 5h 15m after the shift starts, then 5h 15m after each break ends.
+          The next break is due 5h 15m after the shift starts, then 5h 15m after each break of at least 15 minutes starts. Shorter breaks are logged but do not reset the reminder.
           Alerts fire 15 min before due and at due time. Take at least 15 minutes of continuous rest.
         </p>
         {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (

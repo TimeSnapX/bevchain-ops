@@ -100,16 +100,21 @@ export function computeFatigueSnapshot(
     .filter((b) => b.endAt !== null && Number.isFinite(Date.parse(b.endAt!)))
     .sort((a, b) => Date.parse(a.endAt!) - Date.parse(b.endAt!))
 
-  const lastBreak = completedBreaks[completedBreaks.length - 1]
-  const break2DueMs = completedBreaks[0]
-    ? Date.parse(completedBreaks[0].endAt!) + BREAK_INTERVAL_MS
+  // Jarrad's schedule: a break starting at 10:15 means the next break is due at 3:30 PM.
+  // Only continuous rest of at least 15 minutes resets this reminder.
+  const qualifyingBreaks = completedBreaks
+    .filter((b) => Date.parse(b.endAt!) - Date.parse(b.startAt) >= 15 * MINUTE)
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
+  const lastBreak = qualifyingBreaks[qualifyingBreaks.length - 1]
+  const break2DueMs = qualifyingBreaks[0]
+    ? Date.parse(qualifyingBreaks[0].startAt) + BREAK_INTERVAL_MS
     : break1DueMs + BREAK_INTERVAL_MS
 
   let nextBreakLabel = 'Break 1 (5h 15m)'
   let nextBreakDueMs = break1DueMs
   if (lastBreak) {
-    nextBreakLabel = `Break ${completedBreaks.length + 1} (5h 15m after last break)`
-    nextBreakDueMs = Date.parse(lastBreak.endAt!) + BREAK_INTERVAL_MS
+    nextBreakLabel = `Break ${qualifyingBreaks.length + 1} (5h 15m after last break started)`
+    nextBreakDueMs = Date.parse(lastBreak.startAt) + BREAK_INTERVAL_MS
   }
 
   const countdownMs = nextBreakDueMs - nowMs

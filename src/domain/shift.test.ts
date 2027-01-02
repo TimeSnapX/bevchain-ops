@@ -60,20 +60,20 @@ describe('Shift and break lifecycle', () => {
     expect(finishBreak(s, t('10:31'))).toBe(s)
     const f = computeShiftFatigue(s, t('10:31'))
     expect(f.activeBreak).toBeNull()
-    expect(f.nextBreakDueMs).toBe(t('15:45'))
-    expect(f.countdownMs).toBe(t('15:45') - t('10:31'))
+    expect(f.nextBreakDueMs).toBe(t('15:15'))
+    expect(f.countdownMs).toBe(t('15:15') - t('10:31'))
     s = beginBreak(s, '', t('15:40'))
     s = finishBreak(s, t('16:10'))
     expect(s.breaks).toHaveLength(2)
-    expect(computeShiftFatigue(s, t('16:10')).nextBreakDueMs).toBe(t('21:25'))
+    expect(computeShiftFatigue(s, t('16:10')).nextBreakDueMs).toBe(t('20:55'))
   })
 
-  it('resets the reminder after a short break but counts only 15-minute rest for NHVR', () => {
+  it('keeps the reminder after a short break and counts only 15-minute rest for NHVR', () => {
     let s = beginShift(createDefaultState(), t('05:00'))
     s = beginBreak(s, '', t('07:00'))
     s = finishBreak(s, t('07:05'))
     let f = computeShiftFatigue(s, t('07:10'))
-    expect(f.nextBreakDueMs).toBe(t('12:20'))
+    expect(f.nextBreakDueMs).toBe(t('10:15'))
     expect(f.nhvrRestMs).toBe(0)
     s = beginBreak(s, '', t('10:00'))
     s = finishBreak(s, t('10:30'))
@@ -87,6 +87,18 @@ describe('Shift and break lifecycle', () => {
 
     const noBreak = computeShiftFatigue(beginShift(createDefaultState(), t('05:00')), t('11:00'))
     expect(noBreak.nhvrRules.find((r) => r.key === '5.5h')?.status).toBe('breach')
+  })
+
+
+  it("matches Jarrad's schedule: 5 AM start, 10:15 AM break, next break at 3:30 PM", () => {
+    let s = beginShift(createDefaultState(), t('05:00'))
+    s = beginBreak(s, '', t('10:15'))
+    s = finishBreak(s, t('10:45'))
+    const f = computeShiftFatigue(persist(s), t('15:30'))
+    expect(f.break1DueMs).toBe(t('10:15'))
+    expect(f.break2DueMs).toBe(t('15:30'))
+    expect(f.nextBreakDueMs).toBe(t('15:30'))
+    expect(f.alertState).toBe('due')
   })
 
   it('persists active shift and break, completed breaks, and ended shift', () => {
@@ -131,7 +143,7 @@ describe('Shift and break lifecycle', () => {
     s = beginBreak(s, '', t('02:00', '2027-01-03'))
     s = finishBreak(s, t('02:30', '2027-01-03'))
     const f = computeShiftFatigue(persist(s), t('03:00', '2027-01-03'))
-    expect(f.nextBreakDueMs).toBe(t('07:45', '2027-01-03'))
+    expect(f.nextBreakDueMs).toBe(t('07:15', '2027-01-03'))
     expect(f.totalWorkMs).toBe(270 * MINUTE)
   })
 
