@@ -118,6 +118,12 @@ export interface AppSettings {
   vibrateAlerts: boolean
   gpsTrackingEnabled: boolean
   simulationMode: boolean
+  /** Truck height in metres (legal max 4.3). */
+  truckHeightM: number
+  /** Extra clearance margin in metres added to truck height for low-bridge warnings. */
+  bridgeSafetyMarginM: number
+  /** Show the Bridges layer on the Stops map. */
+  showBridgeLayer: boolean
 }
 
 export interface PersistedState {

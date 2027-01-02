@@ -7,6 +7,7 @@ import { useApp } from '../app/AppContext'
 import { StopDetailModal } from '../components/StopDetailModal'
 import { MudMapModal } from '../mud/MudMapModal'
 import { hasMudMapContent, useMudMaps } from '../mud/mudStore'
+import { StopBridgeWarningBadge, StopBridgeDetails, BRIDGE_DISCLAIMER } from '../bridges/BridgeWarnings'
 
 export function RunPage() {
   const {
@@ -174,6 +175,8 @@ export function RunPage() {
               {activeCoords.source === 'flagged' && <span className="pill pill--green">Flagged dock pin</span>}
             </div>
           )}
+
+          <StopBridgeWarningBadge stopId={activeStop.id} compact={false} />
 
           {/* Navigate + Flag quick actions */}
           <div className="grid-2">
@@ -537,6 +540,7 @@ export function RunPage() {
                       <span>Pending · {s?.distanceFromDepotKm ?? '?'} km from depot</span>
                     )}
                     {chepDiff !== 0 && <span className="red">CHEP Docket ({chepDiff > 0 ? `+${chepDiff}` : chepDiff})</span>}
+                    {s && <StopBridgeWarningBadge stopId={s.id} />}
                   </div>
                 </div>
               )
@@ -553,6 +557,13 @@ export function RunPage() {
           </div>
         )}
       </div>
+
+      {activeStop && (
+        <div className="card">
+          <StopBridgeDetails stop={activeStop} />
+        </div>
+      )}
+      <p className="xs muted">{BRIDGE_DISCLAIMER}</p>
 
       {detailStop && <StopDetailModal stop={detailStop} onClose={() => setDetailStop(null)} />}
       {mudStop && <MudMapModal stop={mudStop} startInEdit={false} onClose={() => setMudStop(null)} />}

@@ -378,3 +378,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mud-photo { display: flex; flex-direction: column; gap: 4px; }
 .mud-photo img { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
 .fm-depot { background: #f2b632; color: #1a1405; font: 700 10px system-ui; padding: 2px 4px; border-radius: 4px; text-align: center; }
+
+/* Low-clearance bridges */
+.bridge-banner { position: sticky; top: 0; z-index: 1200; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: #b3261e; color: #fff; border-bottom: 3px solid #ffb4ab; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+.bridge-banner--urgent { background: #8c0f0a; animation: bridge-flash 0.8s steps(2, start) infinite; }
+@keyframes bridge-flash { to { background: #e53935; } }
+.bridge-banner__main { display: flex; gap: 10px; align-items: flex-start; }
+.bridge-banner__icon { font-size: 26px; }
+.bridge-banner strong { font-size: 16px; }
+.bridge-sim { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 4px 10px; background: rgba(255, 149, 0, 0.18); color: var(--amber, #f2b632); }
+.bridge-tools { position: fixed; right: 10px; bottom: 78px; z-index: 1100; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.bridge-fab { border: 1px solid rgba(255,255,255,0.25); background: #1f2a22; color: #fff; border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.4); cursor: pointer; }
+.bridge-fab--sim { background: #3a2d10; }
+.bridge-sim-picker { position: fixed; right: 10px; bottom: 160px; z-index: 1150; width: min(300px, 90vw); }
+.bridge-warn { background: rgba(255, 59, 48, 0.18); border-color: rgba(255, 59, 48, 0.6); color: #ff6b6b; font-weight: 700; white-space: normal; }
+.bridge-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.bridge-marker__box { font: 700 11px system-ui, sans-serif; color: #fff; text-align: center; line-height: 16px; border: 1px solid #fff; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }

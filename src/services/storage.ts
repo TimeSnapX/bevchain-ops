@@ -36,6 +36,9 @@ export function createDefaultState(): PersistedState {
       vibrateAlerts: true,
       gpsTrackingEnabled: false,
       simulationMode: false,
+      truckHeightM: 4.3,
+      bridgeSafetyMarginM: 0.1,
+      showBridgeLayer: true,
     },
   }
 }

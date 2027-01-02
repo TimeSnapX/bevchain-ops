@@ -25,6 +25,7 @@ export interface GpsPosition {
   accuracy: number
   speedKmh: number | null
   timestamp: number
+  heading?: number | null
 }
 
 export interface ToastMsg {
@@ -253,6 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           accuracy: pos.coords.accuracy,
           speedKmh: pos.coords.speed !== null && Number.isFinite(pos.coords.speed) ? pos.coords.speed * 3.6 : null,
           timestamp: pos.timestamp,
+          heading: pos.coords.heading !== null && Number.isFinite(pos.coords.heading) ? pos.coords.heading : null,
         }
         setGpsPos(next)
         setGpsError(null)

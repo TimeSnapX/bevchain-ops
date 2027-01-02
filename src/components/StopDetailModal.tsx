@@ -6,6 +6,7 @@ import { diffMs, evaluateDeliveryWindow, formatBrisbaneTime, formatDuration } fr
 import { useApp } from '../app/AppContext'
 import { MudMapModal } from '../mud/MudMapModal'
 import { hasMudMapContent, useMudMaps } from '../mud/mudStore'
+import { StopBridgeDetails } from '../bridges/BridgeWarnings'
 
 export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: () => void }) {
   const {
@@ -140,6 +141,9 @@ export function StopDetailModal({ stop, onClose }: { stop: StopRecord; onClose: 
             {hasMudMapContent(mudMaps[stop.id]) ? '🗺 Mud Map' : 'Add / Update Mud Map'}
           </button>
         </div>
+
+        <div className="divider" />
+        <StopBridgeDetails stop={stop} />
 
         <div className="divider" />
 

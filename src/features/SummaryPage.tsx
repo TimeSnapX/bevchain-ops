@@ -3,6 +3,8 @@ import type { PersistedState, PreStartChecks } from '../domain/types'
 import { downloadTextFile, exportDayLogCsv, exportFlaggedCsv } from '../domain/csv'
 import { diffMs, formatDuration } from '../domain/time'
 import { useApp } from '../app/AppContext'
+import { BRIDGE_DISCLAIMER } from '../bridges/BridgeWarnings'
+import { getBridgeFlags, loadBridgeFlags, replaceBridgeFlags } from '../bridges/bridgeStore'
 import { InstallButton } from '../components/InstallButton'
 import { getMudMaps, loadMudMaps, replaceMudMaps } from '../mud/mudStore'
 import { getFleetRoot, loadFleet, replaceFleetRoot } from '../fleet/store'
@@ -67,6 +69,8 @@ export function SummaryPage() {
       if (extra.mudMaps && typeof extra.mudMaps === 'object') {
         await replaceMudMaps(extra.mudMaps as never)
       }
+      const bridgeExtra = parsed as PersistedState & { bridgeFlags?: unknown }
+      if (Array.isArray(bridgeExtra.bridgeFlags)) await replaceBridgeFlags(bridgeExtra.bridgeFlags as never)
       replaceState(parsed)
     } catch {
       pushToast('Could not parse backup JSON.')
@@ -186,6 +190,60 @@ export function SummaryPage() {
         </div>
       </div>
 
+      {/* Low bridge settings */}
+      <div className="card">
+        <h2>🌉 Low Bridges & Truck Height</h2>
+        <div className="grid-2">
+          <label className="field">
+            <span className="field__label">Truck height (m)</span>
+            <input
+              className="input"
+              type="number"
+              inputMode="decimal"
+              min={2}
+              max={5}
+              step={0.05}
+              value={state.settings.truckHeightM ?? 4.3}
+              onChange={(e) => {
+                const v = Number(e.target.value)
+                if (Number.isFinite(v) && v >= 2 && v <= 5) updateSettings({ truckHeightM: v })
+              }}
+            />
+          </label>
+          <label className="field">
+            <span className="field__label">Safety margin (m)</span>
+            <input
+              className="input"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={1}
+              step={0.05}
+              value={state.settings.bridgeSafetyMarginM ?? 0.1}
+              onChange={(e) => {
+                const v = Number(e.target.value)
+                if (Number.isFinite(v) && v >= 0 && v <= 1) updateSettings({ bridgeSafetyMarginM: v })
+              }}
+            />
+          </label>
+        </div>
+        <div className="row row--wrap">
+          <button type="button" className="btn btn--sm" onClick={() => updateSettings({ truckHeightM: 4.3 })}>
+            Legal max 4.3 m
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => updateSettings({ truckHeightM: 3.8 })}>
+            Typical HR 3.8 m
+          </button>
+        </div>
+        <p className="xs muted">
+          Warnings trigger for structures below {(state.settings.truckHeightM ?? 4.3).toFixed(2)} m +{' '}
+          {(state.settings.bridgeSafetyMarginM ?? 0.1).toFixed(2)} m ={' '}
+          {((state.settings.truckHeightM ?? 4.3) + (state.settings.bridgeSafetyMarginM ?? 0.1)).toFixed(2)} m. Use your actual
+          vehicle height including the load. Live alerts run while GPS watch is on (Run tab) or during a bridge simulation.
+        </p>
+        <p className="xs muted">{BRIDGE_DISCLAIMER}</p>
+      </div>
+
       {/* GPS & Alert Settings */}
       <div className="card">
         <h2>GPS Geofence & Alert Settings</h2>
@@ -260,10 +318,10 @@ export function SummaryPage() {
             type="button"
             className="btn btn--blue"
             onClick={() => {
-              void Promise.all([loadMudMaps(), loadFleet()]).then(() =>
+              void Promise.all([loadMudMaps(), loadFleet(), loadBridgeFlags()]).then(() =>
                 downloadTextFile(
                   `bevchain-ops-backup-${state.shift.date}.json`,
-                  JSON.stringify({ ...state, mudMaps: getMudMaps(), fleet: getFleetRoot() }, null, 2),
+                  JSON.stringify({ ...state, mudMaps: getMudMaps(), fleet: getFleetRoot(), bridgeFlags: getBridgeFlags() }, null, 2),
                   'application/json',
                 ),
               )

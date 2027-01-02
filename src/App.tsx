@@ -7,6 +7,7 @@ import { FatiguePage } from './features/FatiguePage'
 import { ChepKegsPage } from './features/ChepKegsPage'
 import { SummaryPage } from './features/SummaryPage'
 import { FleetWorkspace } from './fleet/FleetWorkspace'
+import { BridgeAlert } from './bridges/BridgeAlert'
 
 type TabKey = 'fleet' | 'run' | 'stops' | 'fatigue' | 'chep' | 'summary'
 
@@ -49,6 +50,8 @@ function Shell() {
           ))}
         </div>
       )}
+
+      <BridgeAlert />
 
       <main className="main">
         {tab === 'fleet' && <FleetWorkspace goToTab={setTab} />}

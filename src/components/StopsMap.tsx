@@ -4,6 +4,8 @@ import 'leaflet/dist/leaflet.css'
 import type { FlaggedLocation, StopRecord } from '../domain/types'
 import { CATEGORY_COLORS, CATEGORY_SHORT, EAGLE_FARM_DEPOT } from '../domain/types'
 import { getEffectiveCoords, googleMapsNavUrl } from '../domain/geo'
+import { useBridgeLayer } from '../bridges/BridgeLayer'
+import type { BridgeHazard } from '../bridges/bridgeStore'
 
 interface StopsMapProps {
   stops: StopRecord[]
@@ -12,6 +14,11 @@ interface StopsMapProps {
   activeStopId: string | null
   geofenceRadiusM: number
   onSelectStop: (stop: StopRecord) => void
+  bridgeLayer?: boolean
+  bridgeHazards?: BridgeHazard[]
+  truckHeightM?: number
+  bridgeMarginM?: number
+  showAllBridges?: boolean
 }
 
 export function StopsMap({
@@ -21,6 +28,11 @@ export function StopsMap({
   activeStopId,
   geofenceRadiusM,
   onSelectStop,
+  bridgeLayer = false,
+  bridgeHazards = [],
+  truckHeightM = 4.3,
+  bridgeMarginM = 0.1,
+  showAllBridges = true,
 }: StopsMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -113,6 +125,8 @@ export function StopsMap({
         .addTo(group)
     }
   }, [stops, flaggedLocations, gpsPos, activeStopId, geofenceRadiusM, onSelectStop])
+
+  useBridgeLayer(mapRef, bridgeLayer, bridgeHazards, truckHeightM, bridgeMarginM, showAllBridges)
 
   return <div ref={containerRef} className="map-box" aria-label="SEQ stops map" />
 }

@@ -9,10 +9,17 @@ import { StopsMap } from '../components/StopsMap'
 import { StopDetailModal } from '../components/StopDetailModal'
 import { MudMapModal } from '../mud/MudMapModal'
 import { hasMudMapContent, useMudMaps } from '../mud/mudStore'
+import { StopBridgeWarningBadge, BRIDGE_DISCLAIMER } from '../bridges/BridgeWarnings'
+import {
+  driverFlagToHazard,
+  stopBridgeWarning,
+  useBridgeDataset,
+  useBridgeFlags,
+} from '../bridges/bridgeStore'
 
 type ViewMode = 'list' | 'map' | 'flagged'
 type SortKey = 'depot' | 'gps' | 'name' | 'category'
-type FilterCat = 'all' | StopCategory | 'flagged' | 'has_mud' | 'needs_mud'
+type FilterCat = 'all' | StopCategory | 'flagged' | 'has_mud' | 'needs_mud' | 'low_bridge'
 
 const FILTER_CHIPS: Array<{ key: FilterCat; label: string }> = [
   { key: 'all', label: 'All' },
@@ -26,6 +33,7 @@ const FILTER_CHIPS: Array<{ key: FilterCat; label: string }> = [
   { key: 'flagged', label: 'Flagged' },
   { key: 'has_mud', label: 'Has mud map' },
   { key: 'needs_mud', label: 'Needs mud map' },
+  { key: 'low_bridge', label: '⚠ Low bridge nearby' },
 ]
 
 export function StopsPage() {
@@ -39,6 +47,7 @@ export function StopsPage() {
     removeFlaggedLocation,
     importCustomStops,
     pushToast,
+    updateSettings,
   } = useApp()
 
   const [view, setView] = useState<ViewMode>('list')
@@ -48,6 +57,15 @@ export function StopsPage() {
   const [selectedStop, setSelectedStop] = useState<StopRecord | null>(null)
   const [mudStop, setMudStop] = useState<{ stop: StopRecord; edit: boolean } | null>(null)
   const mudMaps = useMudMaps()
+  const bridgeDs = useBridgeDataset()
+  const bridgeFlags = useBridgeFlags()
+  const [showAllBridges, setShowAllBridges] = useState(true)
+  const truckH = state.settings.truckHeightM ?? 4.3
+  const bridgeMargin = state.settings.bridgeSafetyMarginM ?? 0.1
+  const bridgeHazards = useMemo(
+    () => [...(bridgeDs?.hazards ?? []), ...bridgeFlags.map(driverFlagToHazard)],
+    [bridgeDs, bridgeFlags],
+  )
 
   const flaggedList = useMemo(() => Object.values(state.flaggedLocations), [state.flaggedLocations])
 
@@ -57,7 +75,8 @@ export function StopsPage() {
       if (cat === 'flagged' && !state.flaggedLocations[s.id]) return false
       if (cat === 'has_mud' && !hasMudMapContent(mudMaps[s.id])) return false
       if (cat === 'needs_mud' && hasMudMapContent(mudMaps[s.id])) return false
-      if (cat !== 'all' && cat !== 'flagged' && s.category !== cat) return false
+      if (cat === 'low_bridge' && !stopBridgeWarning(bridgeDs, s.id, truckH, bridgeMargin)) return false
+      if (cat !== 'all' && cat !== 'flagged' && cat !== 'has_mud' && cat !== 'needs_mud' && cat !== 'low_bridge' && s.category !== cat) return false
       if (!q) return true
       return (
         s.name.toLowerCase().includes(q) ||
@@ -88,7 +107,7 @@ export function StopsPage() {
       }
       return a.name.localeCompare(b.name)
     })
-  }, [allStops, cat, gpsPos, query, sortBy, state.flaggedLocations, mudMaps])
+  }, [allStops, cat, gpsPos, query, sortBy, state.flaggedLocations, mudMaps, bridgeDs, truckH, bridgeMargin])
 
   const activeRunStopId = state.runStops.find((e) => !e.departedAt)?.stopId ?? null
 
@@ -235,7 +254,32 @@ export function StopsPage() {
             activeStopId={activeRunStopId}
             geofenceRadiusM={state.settings.defaultGeofenceRadiusM}
             onSelectStop={setSelectedStop}
+            bridgeLayer={state.settings.showBridgeLayer ?? true}
+            bridgeHazards={bridgeHazards}
+            truckHeightM={truckH}
+            bridgeMarginM={bridgeMargin}
+            showAllBridges={showAllBridges}
           />
+          <div className="row row--wrap" style={{ marginTop: 6 }}>
+            <label className="check-item">
+              <input
+                type="checkbox"
+                checked={state.settings.showBridgeLayer ?? true}
+                onChange={(e) => updateSettings({ showBridgeLayer: e.target.checked })}
+              />
+              <span className="small">🌉 Bridges layer</span>
+            </label>
+            <label className="check-item">
+              <input type="checkbox" checked={showAllBridges} onChange={(e) => setShowAllBridges(e.target.checked)} />
+              <span className="small">Show higher clearances & car park entries</span>
+            </label>
+          </div>
+          <p className="xs muted">
+            Bridge markers show clearance in metres: <span style={{ color: '#ff3b30' }}>red</span> = below truck{' '}
+            {truckH.toFixed(2)} m + {bridgeMargin.toFixed(2)} m margin, <span style={{ color: '#ff9500' }}>orange</span> = within 0.3 m
+            above that, grey = higher, purple ? = clearance unknown. Tap a marker for road, overhead type and source.
+          </p>
+          <p className="xs muted">{BRIDGE_DISCLAIMER}</p>
           <p className="xs muted">
             Tap any pin for Navigate or Details. OpenStreetMap tiles are cached automatically by the service worker for offline cab use.
           </p>
@@ -272,6 +316,7 @@ export function StopsPage() {
                     </span>
                   )}
                   {hasMudMapContent(mudMaps[stop.id]) && <span className="pill pill--blue">🗺 Mud map</span>}
+                  <StopBridgeWarningBadge stopId={stop.id} />
                   {flagged ? (
                     <span className="pill pill--green">Flagged dock pin</span>
                   ) : (
