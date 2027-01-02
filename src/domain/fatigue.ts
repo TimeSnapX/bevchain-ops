@@ -1,4 +1,4 @@
-import type { FatigueBreak } from './types'
+import type { FatigueBreak, ShiftRecord } from './types'
 import { HOUR, MINUTE, brisbaneDateTimeToMs } from './time'
 
 export const BREAK_INTERVAL_MS = 5.25 * HOUR // 5 hours 15 minutes
@@ -23,12 +23,52 @@ export interface FatigueSnapshot {
   nextBreakLabel: string
   nextBreakDueMs: number
   countdownMs: number
-  alertState: 'ok' | 'soon' | 'due' | 'on_break'
+  alertState: 'ok' | 'soon' | 'due' | 'on_break' | 'not_started' | 'ended'
   activeBreak: FatigueBreak | null
   totalRestMs: number
   totalWorkMs: number
   nhvrRules: NhvrRuleStatus[]
+  nhvrRestMs: number
   overallLevel: 'ok' | 'warning' | 'breach'
+}
+
+
+function unionLength(intervals: [number, number][]): number {
+  const valid = intervals.filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).sort((a, b) => a[0] - b[0])
+  let total = 0
+  let current: [number, number] | null = null
+  for (const iv of valid) {
+    if (!current) current = [...iv]
+    else if (iv[0] <= current[1]) current[1] = Math.max(current[1], iv[1])
+    else {
+      total += current[1] - current[0]
+      current = [...iv]
+    }
+  }
+  if (current) total += current[1] - current[0]
+  return total
+}
+
+/** NHVR counts continuous rest blocks of at least 15 minutes. */
+function qualifyingRest(breaks: FatigueBreak[], from: number, to: number, nowMs: number): number {
+  const intervals: [number, number][] = []
+  for (const b of breaks) {
+    const s = Date.parse(b.startAt)
+    const e = b.endAt ? Math.min(Date.parse(b.endAt), nowMs) : nowMs
+    if (Number.isFinite(s) && Number.isFinite(e) && e - s >= 15 * MINUTE) {
+      intervals.push([Math.max(from, s), Math.min(to, e)])
+    }
+  }
+  return unionLength(intervals)
+}
+
+export interface FatigueOptions {
+  explicit?: boolean
+  startMs?: number
+  endMs?: number | null
+  previousShifts?: ShiftRecord[]
+  /** Actual current time, used for rolling previous-shift work after ending a shift. */
+  currentMs?: number
 }
 
 /**
@@ -39,47 +79,37 @@ export function computeFatigueSnapshot(
   dateYMD: string,
   shiftStartHHMM: string,
   breaks: FatigueBreak[],
-  nowMs: number,
+  clockMs: number,
+  options?: FatigueOptions,
 ): FatigueSnapshot {
-  const shiftStartMs = brisbaneDateTimeToMs(dateYMD, shiftStartHHMM) ?? nowMs
+  const shiftStartMs = options?.startMs ?? brisbaneDateTimeToMs(dateYMD, shiftStartHHMM) ?? clockMs
+  const nowMs = options?.endMs != null ? Math.min(clockMs, options.endMs) : clockMs
 
-  // Sort breaks chronologically and keep only those overlapping today's shift
+  // An open break must always remain visible so the driver can end it.
   const sortedBreaks = [...breaks]
     .filter((b) => {
       const s = Date.parse(b.startAt)
-      return Number.isFinite(s) && s >= shiftStartMs - 2 * HOUR
+      const e = b.endAt ? Date.parse(b.endAt) : nowMs
+      return Number.isFinite(s) && (b.endAt === null || (options?.explicit ? e >= shiftStartMs : s >= shiftStartMs - 2 * HOUR))
     })
     .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
 
   const activeBreak = sortedBreaks.find((b) => b.endAt === null) ?? null
-
-  // Jarrad's rule:
-  // Break 1 due at shiftStart + 5h 15m (e.g. 05:00 -> 10:15 AM)
   const break1DueMs = shiftStartMs + BREAK_INTERVAL_MS
+  const completedBreaks = sortedBreaks
+    .filter((b) => b.endAt !== null && Number.isFinite(Date.parse(b.endAt!)))
+    .sort((a, b) => Date.parse(a.endAt!) - Date.parse(b.endAt!))
 
-  // Break 2 due 5h 15m after Break 1 (if Break 1 taken, anchored at Break 1 start so 10:15 -> 3:30 PM;
-  // or if Break 1 not yet taken, scheduled at break1DueMs + 5h 15m = 3:30 PM)
-  const completedBreaks = sortedBreaks.filter((b) => b.endAt !== null)
-  const qualifyingBreaks = completedBreaks.filter((b) => {
-    const dur = Date.parse(b.endAt!) - Date.parse(b.startAt)
-    return dur >= 15 * MINUTE
-  })
-
-  const break1AnchorMs = qualifyingBreaks[0]
-    ? Date.parse(qualifyingBreaks[0].startAt)
-    : break1DueMs
-  const break2DueMs = break1AnchorMs + BREAK_INTERVAL_MS
+  const lastBreak = completedBreaks[completedBreaks.length - 1]
+  const break2DueMs = completedBreaks[0]
+    ? Date.parse(completedBreaks[0].endAt!) + BREAK_INTERVAL_MS
+    : break1DueMs + BREAK_INTERVAL_MS
 
   let nextBreakLabel = 'Break 1 (5h 15m)'
   let nextBreakDueMs = break1DueMs
-  if (qualifyingBreaks.length >= 1) {
-    nextBreakLabel = 'Break 2 (5h 15m after Break 1)'
-    nextBreakDueMs = break2DueMs
-  }
-  if (qualifyingBreaks.length >= 2) {
-    const lastEnd = Date.parse(qualifyingBreaks[qualifyingBreaks.length - 1].startAt)
-    nextBreakLabel = `Break ${qualifyingBreaks.length + 1} (5h 15m)`
-    nextBreakDueMs = lastEnd + BREAK_INTERVAL_MS
+  if (lastBreak) {
+    nextBreakLabel = `Break ${completedBreaks.length + 1} (5h 15m after last break)`
+    nextBreakDueMs = Date.parse(lastBreak.endAt!) + BREAK_INTERVAL_MS
   }
 
   const countdownMs = nextBreakDueMs - nowMs
@@ -92,38 +122,25 @@ export function computeFatigueSnapshot(
     alertState = 'soon'
   }
 
-  // Calculate work & rest in rolling windows [windowStart, nowMs] since shiftStartMs
   function calcWindow(windowMs: number): { workMs: number; restMs: number } {
     const winStart = Math.max(shiftStartMs, nowMs - windowMs)
     if (nowMs <= shiftStartMs) return { workMs: 0, restMs: 0 }
-    const elapsed = Math.max(0, nowMs - winStart)
-    let restMs = 0
-    for (const b of sortedBreaks) {
-      const bs = Date.parse(b.startAt)
-      const be = b.endAt ? Date.parse(b.endAt) : nowMs
-      if (!Number.isFinite(bs) || !Number.isFinite(be)) continue
-      const ovStart = Math.max(winStart, bs)
-      const ovEnd = Math.min(nowMs, be)
-      if (ovEnd > ovStart) {
-        // NHVR counts rest in continuous blocks of >= 15 min (while on break, count live elapsed)
-        const fullBlock = be - bs
-        if (fullBlock >= 15 * MINUTE || b.endAt === null) {
-          restMs += ovEnd - ovStart
-        }
-      }
-    }
-    const workMs = Math.max(0, elapsed - restMs)
-    return { workMs, restMs }
+    const restMs = qualifyingRest(sortedBreaks, winStart, nowMs, nowMs)
+    return { workMs: Math.max(0, nowMs - winStart - restMs), restMs }
   }
 
-  const totalRestMs = sortedBreaks.reduce((acc, b) => {
-    const s = Date.parse(b.startAt)
-    const e = b.endAt ? Date.parse(b.endAt) : nowMs
-    return Number.isFinite(s) && Number.isFinite(e) && e > s ? acc + (e - s) : acc
-  }, 0)
-
+  // Include all logged break time in the displayed rest total, clipped to an explicit shift.
+  function loggedRest(from: number, to: number): number {
+    return unionLength(sortedBreaks.map((b) => [
+      Math.max(from, Date.parse(b.startAt)),
+      Math.min(to, b.endAt ? Date.parse(b.endAt) : nowMs),
+    ] as [number, number]))
+  }
+  const totalFrom = options?.explicit ? shiftStartMs : Math.min(shiftStartMs, ...sortedBreaks.map((b) => Date.parse(b.startAt)))
+  const totalRestMs = loggedRest(totalFrom, nowMs)
+  const shiftRestMs = loggedRest(shiftStartMs, nowMs)
   const elapsedSinceStart = Math.max(0, nowMs - shiftStartMs)
-  const totalWorkMs = Math.max(0, elapsedSinceStart - totalRestMs)
+  const totalWorkMs = Math.max(0, elapsedSinceStart - shiftRestMs)
 
   const ruleDefs: Array<{
     key: NhvrRuleStatus['key']
@@ -168,7 +185,22 @@ export function computeFatigueSnapshot(
   ]
 
   const nhvrRules: NhvrRuleStatus[] = ruleDefs.map((r) => {
-    const { workMs, restMs } = calcWindow(r.windowMs)
+    let { workMs, restMs } = calcWindow(r.windowMs)
+    if (r.key === '24h' && options?.previousShifts) {
+      const current = options.currentMs ?? clockMs
+      for (const prev of options.previousShifts) {
+        if (!prev.startAt) continue
+        const ps = Date.parse(prev.startAt)
+        const pe = Date.parse(prev.endAt)
+        const from = Math.max(ps, current - 24 * HOUR)
+        const to = Math.min(pe, current)
+        if (Number.isFinite(from) && Number.isFinite(to) && to > from) {
+          const rest = qualifyingRest(prev.breaks, from, to, current)
+          workMs += Math.max(0, to - from - rest)
+          restMs += rest
+        }
+      }
+    }
     const remaining = r.maxWorkMs - workMs
     let status: NhvrRuleStatus['status'] = 'ok'
     let message = 'Within limit'
@@ -178,6 +210,11 @@ export function computeFatigueSnapshot(
     } else if (remaining <= 30 * MINUTE) {
       status = 'warning'
       message = `${Math.max(0, Math.round(remaining / MINUTE))}m work left before ${r.label} limit`
+    }
+    const elapsed = Math.max(0, nowMs - shiftStartMs)
+    if (status === 'ok' && r.key !== '24h' && elapsed >= r.windowMs && restMs < r.minRestMs) {
+      status = 'breach'
+      message = `Only ${Math.floor(restMs / MINUTE)}m qualifying rest — take rest now`
     }
     return {
       key: r.key,
@@ -210,6 +247,7 @@ export function computeFatigueSnapshot(
     activeBreak,
     totalRestMs,
     totalWorkMs,
+    nhvrRestMs: qualifyingRest(sortedBreaks, shiftStartMs, nowMs, nowMs),
     nhvrRules,
     overallLevel,
   }

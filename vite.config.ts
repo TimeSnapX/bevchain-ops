@@ -37,7 +37,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        cacheId: 'bevchain-ops-v5',
+        cacheId: 'bevchain-ops-v6',
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,json}'],
         navigateFallback: 'index.html',
         navigateFallbackAllowlist: [/^\/bevchain-ops\//],

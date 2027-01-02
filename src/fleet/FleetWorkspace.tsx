@@ -382,7 +382,7 @@ export function FleetWorkspace({ goToTab }: { goToTab: (tab: 'run' | 'stops' | '
       </div>
       <div className="chip-bar" role="tablist" aria-label="Fleet Manager sections">
         {SECTIONS.map((s) => (
-          <button key={s.key} type="button" role="tab" aria-selected={section === s.key} className={`chip ${section === s.key ? 'chip--active' : ''}`} onClick={() => { setSection(s.key); window.scrollTo(0, 0) }}>
+          <button key={s.key} type="button" role="tab" aria-selected={section === s.key} className={`chip ${section === s.key ? 'chip--active' : ''}`} onClick={() => { setSection(s.key); window.scrollTo(0, 0); document.querySelector('.main')?.scrollTo(0, 0) }}>
             {s.icon} {s.label}
           </button>
         ))}

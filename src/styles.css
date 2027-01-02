@@ -394,3 +394,73 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bridge-warn { background: rgba(255, 59, 48, 0.18); border-color: rgba(255, 59, 48, 0.6); color: #ff6b6b; font-weight: 700; white-space: normal; }
 .bridge-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 .bridge-marker__box { font: 700 11px system-ui, sans-serif; color: #fff; text-align: center; line-height: 16px; border: 1px solid #fff; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+
+/* Dock bridge reporting into its own row above the navigation, across every tab.
+   The main content scrolls independently, so the dock never covers page controls. */
+:root { --bottom-dock-height: calc(112px + env(safe-area-inset-bottom)); }
+.app {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app > :not(.main):not(.modal-backdrop) { flex-shrink: 0; }
+.main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 10px 14px 18px;
+  scroll-padding-bottom: 12px;
+  position: relative;
+}
+.bridge-banner { flex-shrink: 1; max-height: 35dvh; overflow-y: auto; }
+.bottom-nav {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+}
+.bridge-dock {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 8px 2px;
+}
+.bridge-tools {
+  position: static;
+  z-index: auto;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.bridge-fab {
+  min-height: 32px;
+  padding: 3px 12px;
+  font-size: 12px;
+  box-shadow: none;
+}
+.bridge-sim-picker {
+  bottom: calc(var(--bottom-dock-height) + 8px);
+  right: max(10px, calc((100vw - 760px) / 2 + 10px));
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+.toast-wrap {
+  top: auto;
+  bottom: calc(var(--bottom-dock-height) + 8px);
+}
+.fatigue-controls { gap: 8px; padding: 12px; flex-shrink: 0; }
+.fatigue-controls .btn { white-space: normal; text-align: center; padding-left: 8px; padding-right: 8px; }
+.fatigue-clock { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.fatigue-clock__time { font-size: 30px; font-weight: 900; line-height: 1.15; }
+.fatigue-totals { text-align: center; }
+.fatigue-controls input[type="datetime-local"] { min-width: 0; max-width: 100%; }
+.main > *, .main .col > * { flex-shrink: 0; }
+@media (max-height: 720px) {
+  .fatigue-clock__time { font-size: 24px; }
+  .fatigue-controls { gap: 6px; }
+}

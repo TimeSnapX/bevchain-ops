@@ -1,3 +1,4 @@
+import type { SetStateAction } from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type {
@@ -12,12 +13,12 @@ import type {
   StopRecord,
   StopsDataset,
 } from '../domain/types'
-import { computeFatigueSnapshot } from '../domain/fatigue'
 import type { FatigueSnapshot } from '../domain/fatigue'
 import { getEffectiveCoords, haversineMeters } from '../domain/geo'
 import { brisbaneTodayISO } from '../domain/time'
 import { playChime, sendBrowserNotification, vibrate } from '../services/alerts'
-import { createDefaultState, fetchMasterStops, loadPersistedState, savePersistedState } from '../services/storage'
+import { STORAGE_KEY, createDefaultState, fetchMasterStops, loadPersistedState, savePersistedState } from '../services/storage'
+import { beginBreak, beginShift, computeShiftFatigue, editShiftStart, finishBreak, finishShift } from '../domain/shift'
 
 export interface GpsPosition {
   lat: number
@@ -65,6 +66,9 @@ interface AppContextValue {
   importCustomStops: (stops: StopRecord[], replace: boolean) => void
 
   // Fatigue & shift
+  startShift: (customStartMs?: number) => boolean
+  changeShiftStart: (startMs: number) => boolean
+  endShift: () => void
   startBreak: (note?: string) => void
   endBreak: () => void
   deleteBreak: (id: string) => void
@@ -84,7 +88,19 @@ function uid(prefix: string): string {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedState>(() => loadPersistedState())
+  const [state, setReactState] = useState<PersistedState>(() => loadPersistedState())
+  const stateRef = useRef(state)
+  const [storageError, setStorageError] = useState(false)
+
+  // Save synchronously so closing the app immediately after a tap cannot lose a shift, break or job.
+  const setState = useCallback((action: SetStateAction<PersistedState>) => {
+    const prev = stateRef.current
+    const next = typeof action === 'function' ? (action as (p: PersistedState) => PersistedState)(prev) : action
+    if (next === prev) return
+    stateRef.current = next
+    setStorageError(!savePersistedState(next))
+    setReactState(next)
+  }, [])
   const [dataset, setDataset] = useState<StopsDataset | null>(null)
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [gpsPos, setGpsPos] = useState<GpsPosition | null>(null)
@@ -105,10 +121,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
-  // Persist on state change
+  // Persist initial state and keep multiple open tabs consistent.
   useEffect(() => {
-    savePersistedState(state)
-  }, [state])
+    savePersistedState(stateRef.current)
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        const next = loadPersistedState()
+        stateRef.current = next
+        setReactState(next)
+      }
+    }
+    const onResume = () => {
+      if (document.visibilityState === 'visible') setNowMs(Date.now())
+      else savePersistedState(stateRef.current)
+    }
+    const onHide = () => savePersistedState(stateRef.current)
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onResume)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onResume)
+    }
+  }, [])
 
   // Load master stops.json
   useEffect(() => {
@@ -150,8 +186,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Fatigue snapshot + 15-min & due alerts
   const fatigue = useMemo(
-    () => computeFatigueSnapshot(state.shift.date, state.shift.shiftStartHHMM, state.breaks, nowMs),
-    [state.shift.date, state.shift.shiftStartHHMM, state.breaks, nowMs],
+    () => computeShiftFatigue(state, nowMs),
+    [state, nowMs],
   )
 
   useEffect(() => {
@@ -214,7 +250,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({
       ...prev,
       runStops: prev.runStops.map((e) =>
-        e.entryId === entryId ? { ...e, finishedAt: e.finishedAt ?? nowIso } : e,
+        e.entryId === entryId && !e.finishedAt
+          ? {
+              ...e,
+              arrivedAt: e.arrivedAt ?? nowIso,
+              arrivalMethod: e.arrivalMethod ?? 'manual',
+              startedAt: e.startedAt ?? nowIso,
+              finishedAt: nowIso,
+            }
+          : e,
       ),
     }))
   }, [])
@@ -425,23 +469,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [pushToast],
   )
 
-  const startBreak = useCallback(
-    (note = '') => {
-      const b: FatigueBreak = { id: uid('brk'), startAt: new Date().toISOString(), endAt: null, note }
-      setState((prev) => ({ ...prev, breaks: [...prev.breaks, b] }))
-      pushToast('Break started — rest timer running.')
+
+  const runShiftAction = useCallback(
+    (action: (s: PersistedState, now: number) => PersistedState, message: string): boolean => {
+      try {
+        const now = Date.now()
+        const prev = stateRef.current
+        const next = action(prev, now)
+        if (next === prev) return false
+        setState(next)
+        setNowMs(now)
+        pushToast(message)
+        return true
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Could not update shift.')
+        return false
+      }
     },
-    [pushToast],
+    [pushToast, setState],
   )
 
-  const endBreak = useCallback(() => {
-    const nowIso = new Date().toISOString()
-    setState((prev) => ({
-      ...prev,
-      breaks: prev.breaks.map((b) => (b.endAt === null ? { ...b, endAt: nowIso } : b)),
-    }))
-    pushToast('Break ended — back on duty.')
-  }, [pushToast])
+  const startShift = useCallback((customStartMs?: number) => runShiftAction((s, now) => beginShift(s, now, customStartMs), 'Shift started.'), [runShiftAction])
+  const changeShiftStart = useCallback((startMs: number) => runShiftAction((s, now) => editShiftStart(s, startMs, now), 'Shift start time updated.'), [runShiftAction])
+  const endShift = useCallback(() => { runShiftAction(finishShift, 'Shift ended.') }, [runShiftAction])
+  const startBreak = useCallback((note = '') => { runShiftAction((s, now) => beginBreak(s, note, now), 'Break started — rest timer running.') }, [runShiftAction])
+  const endBreak = useCallback(() => { runShiftAction(finishBreak, 'Break ended and logged — back on duty.') }, [runShiftAction])
 
   const deleteBreak = useCallback((id: string) => {
     setState((prev) => ({ ...prev, breaks: prev.breaks.filter((b) => b.id !== id) }))
@@ -503,6 +555,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removeFlaggedLocation,
     updateStopOverride,
     importCustomStops,
+    startShift,
+    changeShiftStart,
+    endShift,
     startBreak,
     endBreak,
     deleteBreak,
@@ -512,6 +567,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     replaceState,
     resetAllData,
   }
+
+  useEffect(() => {
+    if (storageError) pushToast('Could not save on this device. Export a backup from Summary.')
+  }, [storageError, pushToast])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

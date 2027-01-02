@@ -526,6 +526,15 @@ export function RunPage() {
                       </button>
                     </div>
                   </div>
+                  {entry.arrivedAt && (!isCurrent || entry.departedAt) && !entry.finishedAt && (
+                    <div className="grid-2" style={{ marginTop: 8 }}>
+                      {!entry.startedAt ? (
+                        <button type="button" className="btn btn--primary" onClick={() => markStarted(entry.entryId)}>START JOB</button>
+                      ) : (
+                        <button type="button" className="btn btn--green" onClick={() => markFinished(entry.entryId)}>FINISHED JOB</button>
+                      )}
+                    </div>
+                  )}
                   <div className="row row--wrap xs muted">
                     {entry.arrivedAt ? (
                       <>

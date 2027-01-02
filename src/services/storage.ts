@@ -70,11 +70,13 @@ export function loadPersistedState(): PersistedState {
   }
 }
 
-export function savePersistedState(state: PersistedState): void {
+export function savePersistedState(state: PersistedState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    return true
   } catch {
-    // Storage quota exceeded or disabled; ignore gracefully.
+    // Storage quota exceeded or disabled.
+    return false
   }
 }
 

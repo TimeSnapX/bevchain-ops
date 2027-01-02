@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AppProvider, useApp } from './app/AppContext'
 import { InstallButton } from './components/InstallButton'
 import { RunPage } from './features/RunPage'
@@ -14,6 +14,24 @@ type TabKey = 'fleet' | 'run' | 'stops' | 'fatigue' | 'chep' | 'summary'
 function Shell() {
   const [tab, setTab] = useState<TabKey>('fleet')
   const { state, fatigue, toasts, dismissToast } = useApp()
+  const [bridgeDock, setBridgeDock] = useState<HTMLDivElement | null>(null)
+  const [bottomNav, setBottomNav] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!bottomNav) return
+    const update = () => {
+      document.documentElement.style.setProperty('--bottom-dock-height', Math.ceil(bottomNav.getBoundingClientRect().height) + 'px')
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(bottomNav)
+    return () => observer.disconnect()
+  }, [bottomNav])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    document.querySelector('.main')?.scrollTo(0, 0)
+  }, [tab])
 
   const chepDockets = state.runStops.filter((e) => e.chepOff !== e.chepOn).length
   const fatigueWarn = fatigue.alertState === 'due' || fatigue.alertState === 'soon'
@@ -51,7 +69,7 @@ function Shell() {
         </div>
       )}
 
-      <BridgeAlert />
+      <BridgeAlert dock={bridgeDock} />
 
       <main className="main">
         {tab === 'fleet' && <FleetWorkspace goToTab={setTab} />}
@@ -62,7 +80,8 @@ function Shell() {
         {tab === 'summary' && <SummaryPage />}
       </main>
 
-      <nav className="bottom-nav" aria-label="Main navigation">
+      <nav className="bottom-nav" aria-label="Main navigation" ref={setBottomNav}>
+        <div className="bridge-dock" ref={setBridgeDock} />
         <div className="bottom-nav__inner">
           <button
             type="button"

@@ -104,12 +104,19 @@ export interface ShiftInfo {
   date: string // YYYY-MM-DD (Australia/Brisbane)
   shiftStartHHMM: string // default "05:00"
   shiftStartedAt: string | null // ISO
+  shiftEndedAt?: string | null // ISO
   vehicleRego: string
   fleetNumber: string
   odometerStart: string
   odometerEnd: string
   preStart: PreStartChecks
   shiftNotes: string
+}
+
+export interface ShiftRecord {
+  startAt: string | null
+  endAt: string
+  breaks: FatigueBreak[]
 }
 
 export interface AppSettings {
@@ -132,6 +139,7 @@ export interface PersistedState {
   runStops: RunStopEntry[]
   completedHistory: RunStopEntry[]
   breaks: FatigueBreak[]
+  shiftHistory?: ShiftRecord[]
   flaggedLocations: Record<string, FlaggedLocation>
   stopOverrides: Record<string, StopOverride>
   customStops: StopRecord[]

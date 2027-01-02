@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useApp } from '../app/AppContext'
 import { playChime, vibrate } from '../services/alerts'
 import {
@@ -27,7 +28,7 @@ function offsetPoint(lat: number, lng: number, bearing: number, distM: number): 
 }
 
 /** Live low-bridge proximity alert. Shows a loud banner, chimes and vibrates at ~500 m and again at ~200 m. */
-export function BridgeAlert() {
+export function BridgeAlert({ dock }: { dock: HTMLElement | null }) {
   const { state, gpsPos } = useApp()
   const ds = useBridgeDataset()
   const flags = useBridgeFlags()
@@ -175,16 +176,19 @@ export function BridgeAlert() {
           </button>
         </div>
       )}
-      <div className="bridge-tools">
-        <button type="button" className="bridge-fab" onClick={() => setShowFlag(true)} title="Flag a low bridge here">
-          🌉 Flag low bridge
-        </button>
-        {state.settings.simulationMode && !sim && (
-          <button type="button" className="bridge-fab bridge-fab--sim" onClick={() => setShowSimPicker((v) => !v)}>
-            ▶ Simulate bridge approach
+      {dock && createPortal(
+        <div className="bridge-tools">
+          <button type="button" className="bridge-fab" onClick={() => setShowFlag(true)} title="Flag a low bridge here">
+            🌉 Flag low bridge
           </button>
-        )}
-      </div>
+          {state.settings.simulationMode && !sim && (
+            <button type="button" className="bridge-fab bridge-fab--sim" onClick={() => setShowSimPicker((v) => !v)}>
+              ▶ Simulate bridge approach
+            </button>
+          )}
+        </div>,
+        dock,
+      )}
       {showSimPicker && (
         <div className="bridge-sim-picker card">
           <strong>Simulate approaching a low bridge</strong>
